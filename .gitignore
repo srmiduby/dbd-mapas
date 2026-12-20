@@ -1,0 +1,6 @@
+public/maps/privado/
+node_modules/
+*.bak
+# Fonte dos desenhos: os dados já estão em public/maps/mapas.json. Só os .webp e o índice são publicados.
+public/maps/desenhos/dados.json
+public/maps/desenhos/centros.json

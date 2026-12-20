@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<title>DBD Mapas</title>
+<link rel="icon" href="icone.svg" type="image/svg+xml">
+<link rel="stylesheet" href="estilo.css">
+</head>
+<body>
+<div class="nevoa" aria-hidden="true"><i></i><i></i><i></i></div>
+<!-- Ícones originais deste projeto (não são do jogo). -->
+<svg class="sprite" aria-hidden="true" focusable="false">
+  <symbol id="i-gen" viewBox="0 0 24 24"><path fill-rule="evenodd" d="M6 3h4v4H6zM14 3h4v4h-4zM3 8h18v13H3zm9.6 2.2-4.1 5.6h3l-1 4 4.2-5.8h-3.1z"/></symbol>
+  <symbol id="i-totem" viewBox="0 0 24 24"><path d="M11 2h2v19h-2z"/><path d="M6.6 4.4 8.3 3.2 12 8.1l3.7-4.9 1.7 1.2L13 10.4h-2z"/><circle cx="12" cy="11" r="2.6"/><path d="M8 14.4h8v2H8zM8.8 17.4h6.4v1.8H8.8zM5.5 22.5c1-2.4 3.5-3.4 6.5-3.4s5.5 1 6.5 3.4z"/></symbol>
+  <symbol id="i-gancho" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="13" cy="4.2" r="2.2"/><path d="M13 6.4V15a4.6 4.6 0 0 1-9.2 0v-2.2l2.6 2"/></g></symbol>
+  <symbol id="i-portao" viewBox="0 0 24 24"><path d="M2 22V7.2L12 2l10 5.2V22h-2.8V8.8L12 5.1 4.8 8.8V22z"/><path d="M7.2 10h2.2v12H7.2zM10.9 8.2h2.2V22h-2.2zM14.6 10h2.2v12h-2.2z"/></symbol>
+  <symbol id="i-killer" viewBox="0 0 24 24"><path d="M21 2.4c-6.3 1.1-11.1 5.7-13.5 11.6l2.9 2.9C16.3 14.4 20.1 9.1 21 2.4z"/><path d="M5.5 15.2l3.3 3.3-1.6 1.6 1.4 1.4-1.6 1.6L2.6 18.7l1.6-1.6 1.4 1.4z"/></symbol>
+  <symbol id="i-grade" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" d="M8.5 2v20M15.5 2v20M2 8.5h20M2 15.5h20"/><circle cx="19" cy="5" r="3.2" fill="#d61f2a"/></symbol>
+</svg>
+<header>
+  <h1><svg class="logo" aria-hidden="true"><use href="#i-grade"></use></svg>DBD Mapas</h1>
+  <nav aria-label="Modo">
+    <button id="aba-partida" aria-pressed="true">Partida</button>
+    <button id="aba-treino" aria-pressed="false">Treino</button>
+  </nav>
+  <div id="sala">
+    <button id="criar-sala">Criar sala</button>
+    <div id="sala-info" hidden>
+      <span id="sala-estado" class="ponto-estado"></span>
+      <b id="sala-codigo"></b>
+      <span id="sala-pessoas"></span>
+      <button id="copiar">Copiar link</button>
+      <button id="assumir" hidden>Assumir a sala</button>
+      <button id="sair">Sair</button>
+    </div>
+  </div>
+</header>
+<p id="aviso" role="status" aria-live="polite"></p>
+<main>
+  <section id="escolher" aria-labelledby="t-escolher">
+    <div class="topo">
+      <h2 id="t-escolher">Escolha o mapa</h2>
+      <input id="busca" type="search" placeholder="Buscar mapa ou reino" aria-label="Buscar mapa ou reino" autocomplete="off" enterkeyhint="search">
+      <button id="voltar" hidden>Voltar ao mapa</button>
+    </div>
+    <div class="importar">
+      <div class="linha">
+        <button id="importar" aria-expanded="false" aria-controls="importar-opcoes">Importar mapas</button>
+        <button id="apagar-importadas" hidden>Apagar imagens importadas</button>
+      </div>
+      <div id="importar-opcoes" hidden>
+        <p class="dica">As imagens ficam só neste aparelho. Nada é enviado para servidor nem para a sala.
+          O mapa é reconhecido pelo nome do arquivo (ex.: <i>rotten-fields.png</i>).</p>
+        <div class="linha">
+          <button id="escolher-imagens">Escolher imagens</button>
+          <button id="escolher-pasta">Escolher pasta</button>
+        </div>
+      </div>
+      <div id="pendentes" hidden>
+        <p>Não reconheci estes arquivos. Escolha o mapa de cada um:</p>
+        <ul id="pendentes-lista"></ul>
+        <div class="linha">
+          <button id="pendentes-salvar">Salvar</button>
+          <button id="pendentes-cancelar">Cancelar</button>
+        </div>
+      </div>
+    </div>
+    <section id="recentes-bloco" hidden aria-labelledby="t-recentes">
+      <h3 id="t-recentes">Recentes</h3>
+      <div id="recentes" class="cartoes"></div>
+    </section>
+    <div id="reinos"></div>
+    <p id="sem-resultado" class="dica" hidden>Nenhum mapa encontrado.</p>
+  </section>
+
+  <section id="tela-mapa" hidden>
+    <div id="area">
+      <div class="barra-mapa">
+        <h2 id="nome-mapa"></h2>
+        <button id="favorito" class="favorito" aria-pressed="false" aria-label="Favorito" title="Favorito">☆</button>
+        <button id="trocar">Trocar mapa</button>
+      </div>
+      <p id="aviso-numeros" class="faixa" hidden>Ignore os números do desenho</p>
+      <p id="aviso-revisao" class="faixa revisao" hidden>Mapa em revisão: as posições podem estar desatualizadas</p>
+      <div id="quadro">
+        <div id="palco">
+          <img id="foto" alt="" hidden>
+          <div id="grade"></div>
+          <div id="nomes"></div>
+          <div id="marcas"></div>
+        </div>
+      </div>
+      <p id="call" aria-live="polite">Escolha o tipo e aperte um número</p>
+      <div id="sem-imagem" hidden>
+        <p>Sem imagem deste mapa neste aparelho. A grade continua valendo.</p>
+        <button id="importar-este">Importar imagem deste mapa</button>
+      </div>
+      <div id="area-importada" hidden>
+        <p id="area-aviso"></p>
+        <div class="linha">
+          <button id="ajustar-area">Ajustar área</button>
+          <button id="area-inteira" hidden>Usar a imagem inteira</button>
+          <button id="area-cancelar" hidden>Cancelar</button>
+        </div>
+      </div>
+      <p id="legenda" hidden><b>M</b> = main · <b>S</b> = shack</p>
+      <p id="credito"></p>
+      <button id="outra-imagem" hidden>Ver outra imagem</button>
+    </div>
+    <aside>
+      <div id="painel-partida">
+        <div id="tipos" role="group" aria-label="O que marcar"></div>
+        <div class="aqui">
+          <input id="apelido" type="text" maxlength="12" placeholder="Seu apelido" aria-label="Seu apelido (até 12 letras)" autocomplete="nickname" spellcheck="false">
+          <button id="estou-aqui" aria-pressed="false">Estou aqui <kbd>E</kbd></button>
+        </div>
+        <div class="linha">
+          <button id="girar">Girar 90° <kbd>R</kbd></button>
+          <button id="desfazer">Desfazer <kbd>Z</kbd></button>
+          <button id="limpar">Limpar</button>
+        </div>
+        <label class="marcar"><input type="checkbox" id="esconder-grade"> Esconder nossa grade neste mapa</label>
+        <label class="marcar"><input type="checkbox" id="esconder-nomes"> Esconder os nomes no mapa</label>
+        <p class="dica">Cada lugar tem o mesmo número para todos, mesmo com a tela girada. Toque numa marca para apagar.
+          Em "Estou aqui", toque no mapa onde você está: todos da sala veem seu apelido ali.</p>
+      </div>
+      <div id="painel-treino" hidden>
+        <label class="campo">Treinar com
+          <select id="treino-filtro"><option value="todos">Todos os mapas</option></select>
+        </label>
+        <div id="niveis" role="group" aria-label="Nível">
+          <button data-nivel="1" aria-pressed="true">Nível 1: onde fica a main e a shack</button>
+          <button data-nivel="2" aria-pressed="false">Nível 2: número da main e da shack</button>
+          <button data-nivel="3" aria-pressed="false">Nível 3: número do ponto</button>
+        </div>
+        <p class="dica" id="treino-dica"></p>
+        <div id="teclado" aria-label="Responder"></div>
+        <dl><div><dt>Acertos</dt><dd id="acertos">0/0</dd></div>
+          <div><dt>Sequência</dt><dd id="sequencia">0</dd></div>
+          <div><dt>Tempo médio</dt><dd id="tempo">–</dd></div></dl>
+      </div>
+    </aside>
+  </section>
+</main>
+<footer>
+  <p>Projeto de fã, sem vínculo com a Behaviour Interactive</p>
+  <a href="editor.html">Editor de shack e main</a>
+</footer>
+<input id="arquivos" type="file" accept="image/png,image/jpeg,image/webp" multiple hidden>
+<input id="pasta" type="file" webkitdirectory multiple hidden>
+<input id="arquivo-este" type="file" accept="image/png,image/jpeg,image/webp" hidden>
+<script src="estado.js"></script>
+<script src="catalogo.js"></script>
+<script src="imagens.js"></script>
+<script src="sala.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

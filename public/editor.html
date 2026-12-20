@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<title>Editor de shack e main · DBD Mapas</title>
+<link rel="icon" href="icone.svg" type="image/svg+xml">
+<link rel="stylesheet" href="estilo.css">
+</head>
+<body class="editor">
+<div class="nevoa" aria-hidden="true"><i></i><i></i><i></i></div>
+<header>
+  <h1>Editor de shack e main</h1>
+  <a class="botao" href="index.html">Voltar ao app</a>
+</header>
+<p id="aviso" role="status" aria-live="polite"></p>
+<main id="editor">
+  <div id="area">
+    <label class="campo">Mapa <select id="mapa"></select></label>
+    <div id="quadro">
+      <div id="palco">
+        <img id="foto" alt="" hidden>
+        <div id="grade"></div>
+        <div id="marcas"></div>
+      </div>
+    </div>
+    <p id="sem-imagem" class="dica" hidden>Este mapa não tem imagem neste aparelho. Coloque a imagem em public/maps (ou importe no app) para marcar.</p>
+  </div>
+  <aside>
+    <p id="call" aria-live="polite"></p>
+    <div id="modos" role="group" aria-label="O que marcar">
+      <button data-predio="shack" aria-pressed="true">Shack <kbd>S</kbd></button>
+      <button data-predio="main" aria-pressed="false">Main <kbd>M</kbd></button>
+    </div>
+    <div class="linha">
+      <button id="apagar-shack">Apagar shack</button>
+      <button id="apagar-main">Apagar main</button>
+    </div>
+    <label class="marcar"><input type="checkbox" id="sem-grade"> A imagem já tem números (esconder nossa grade)</label>
+    <p class="dica" id="onde"></p>
+    <p class="dica">Clique onde fica a construção. O quadro mostra só a área jogável, e as posições são relativas a ela.
+      Nos mapas com desenho, a shack e a main são os "marcos" do índice público (o nome fica como está).</p>
+    <h2>Exportar</h2>
+    <p class="dica">Baixe o índice, substitua o arquivo em <b>public/maps</b> e rode <b>npm run mapas</b>.</p>
+    <div class="linha">
+      <button id="baixar-publico">Baixar mapas.json público</button>
+      <button id="baixar-privado" hidden>Baixar mapas.json privado</button>
+    </div>
+    <div class="linha">
+      <button id="copiar-publico">Copiar público</button>
+      <button id="copiar-privado" hidden>Copiar privado</button>
+      <button id="descartar">Descartar alterações</button>
+    </div>
+    <p class="dica" id="alteracoes"></p>
+  </aside>
+</main>
+<footer>
+  <p>Projeto de fã, sem vínculo com a Behaviour Interactive</p>
+</footer>
+<script src="estado.js"></script>
+<script src="catalogo.js"></script>
+<script src="imagens.js"></script>
+<script src="editor.js"></script>
+</body>
+</html>

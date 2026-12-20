@@ -1,0 +1,45 @@
+name: Testar e publicar
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  testar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+      - run: npm test
+
+  publicar:
+    # Só publica a partir da main; pull requests apenas rodam os testes.
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    needs: testar
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    environment:
+      name: github-pages
+      url: ${{ steps.publicacao.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/configure-pages@v5
+      # Por garantia: cópias .bak e a pasta privado nunca vão para o site (no git elas já não existem).
+      - run: find public -name '*.bak' -delete && rm -rf public/maps/privado public/maps/desenhos/dados.json public/maps/desenhos/centros.json
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: public
+      - id: publicacao
+        uses: actions/deploy-pages@v4

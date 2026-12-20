@@ -1,0 +1,3 @@
+* text=auto
+# Arquivo de terceiros com hash conferido nos testes: nunca converter quebras de linha.
+public/vendor/** -text

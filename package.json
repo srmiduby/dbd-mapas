@@ -1,0 +1,15 @@
+{
+  "name": "dbd-mapas",
+  "version": "0.2.0",
+  "private": true,
+  "description": "Numera mapas de Dead by Daylight no padrão do numpad",
+  "scripts": {
+    "start": "node scripts/servir.js",
+    "rede": "node scripts/servir.js --rede",
+    "mapas": "node scripts/mapas.js",
+    "test": "node --test"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

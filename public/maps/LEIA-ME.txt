@@ -1,0 +1,6 @@
+Imagens dos mapas. Veja o README.md (seção "Imagens dos mapas").
+
+- Com autorização do autor: coloque aqui (solta ou em <Autor>/<Reino>/<Mapa>.png).
+- Sem autorização: coloque em privado/<Autor>/<Reino>/<Mapa>.png (fica fora do git).
+
+Depois rode "npm run mapas". Ele atualiza mapas.json e mapas.js sem apagar o que você editou.
