@@ -40,6 +40,8 @@ function gravarEdicoes() {
 }
 
 const atual = () => catalogo.mapas.find((m) => m.id === $('mapa').value);
+const base = (m) => Catalogo.giroBase(m && m.giroBase) / 90;
+const xy = (p) => [p.x, p.y];
 const temMarcos = (m) => !!m && Array.isArray(m.marcos) && m.marcos.length > 0;
 // Em qual índice o mapa mora: o público, se tem desenho ou marcos; senão o privado, quando tem o mesmo id.
 function indiceDe(id) {
@@ -94,8 +96,12 @@ function desenhar() {
   foto.style.left = -a.x / a.largura * 100 + '%';
   foto.style.top = -a.y / a.altura * 100 + '%';
   const prop = propFoto || (m && m.proporcao) || 1;
-  $('quadro').style.setProperty('--ar', prop * a.largura / a.altura);
-  $('quadro').style.setProperty('--giro', 0);
+  // O mapa aparece no giroBase, como no app; os números da grade também.
+  const g = base(m);
+  $('quadro').style.setProperty('--ar', g % 2 ? a.altura / (prop * a.largura) : prop * a.largura / a.altura);
+  $('quadro').style.setProperty('--giro', g);
+  $('quadro').classList.toggle('deitado', g % 2 === 1);
+  ORDEM.forEach((k, i) => { $('grade').children[i].firstChild.textContent = Estado.numeroEm(...xy(Estado.centroDe(k)), g); });
   if (!m) return;
   const v = valores(m);
   $('grade').classList.toggle('escondida', v.semGrade);
@@ -109,8 +115,11 @@ function desenhar() {
     s.style.top = v[p].y * 100 + '%';
     caixa.append(s);
   }
-  const onde = (p) => (v[p] ? `${p} no ${Estado.numeroEm(v[p].x, v[p].y)}` : `${p} sem posição`);
+  const onde = (p) => (v[p] ? `${p} no ${Estado.numeroEm(v[p].x, v[p].y, g)}` : `${p} sem posição`);
+  // Se a shack mudar de lugar, "npm run mapas" recalcula o giroBase pela regra.
+  const regra = Catalogo.regraGiroBase(comEdicao(m, v));
   $('onde').textContent = `${onde('shack')} · ${onde('main')} · vai para o índice ${indiceDe(m.id)}` +
+    (regra !== Catalogo.giroBase(m.giroBase) ? ` · o giroBase vai de ${Catalogo.giroBase(m.giroBase)} para ${regra} ao rodar npm run mapas` : '') +
     (imp && !m.url ? ' (medido numa imagem importada)' : '');
   $('call').textContent = `Clique onde fica a ${predio}`;
 }
@@ -145,7 +154,7 @@ $('quadro').onclick = (e) => {
   const r = $('quadro').getBoundingClientRect();
   const x = Math.min(1, Math.max(0, (e.clientX - r.left) / r.width));
   const y = Math.min(1, Math.max(0, (e.clientY - r.top) / r.height));
-  editar({ [predio]: Catalogo.ponto({ x, y }) });
+  editar({ [predio]: Catalogo.ponto(Estado.desgirar(x, y, base(atual()))) }); // da tela para a imagem
 };
 $('foto').onload = () => { propFoto = $('foto').naturalWidth / $('foto').naturalHeight || 1; desenhar(); };
 $('mapa').onchange = desenhar;

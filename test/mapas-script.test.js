@@ -9,6 +9,7 @@ const { execFileSync } = require('node:child_process');
 const SCRIPT = path.join(__dirname, '..', 'scripts', 'mapas.js');
 const rodar = (pasta) => execFileSync(process.execPath, [SCRIPT, '--pasta', pasta], { encoding: 'utf8' });
 const ler = (f) => JSON.parse(fs.readFileSync(f, 'utf8')).mapas;
+const Catalogo = require('../public/catalogo.js');
 function criar(pasta, rel) {
   fs.mkdirSync(path.dirname(path.join(pasta, rel)), { recursive: true });
   fs.writeFileSync(path.join(pasta, rel), 'img');
@@ -159,8 +160,14 @@ test('npm run mapas mantém os dados do desenho e guarda a área da imagem priva
     ] }));
     rodar(pasta);
     const [m] = ler(path.join(pasta, 'mapas.json'));
-    for (const k of ['arquivo', 'autor', 'link', 'area', 'proporcao', 'numerosNaImagem', 'marcos', 'numeros']) assert.deepStrictEqual(m[k], desenho[k], k);
+    for (const k of ['arquivo', 'autor', 'link', 'area', 'proporcao', 'numerosNaImagem', 'marcos']) assert.deepStrictEqual(m[k], desenho[k], k);
     assert.deepEqual(m.outrasAreas, [{ proporcao: 1, area: areaPriv }]);
+    // A shack está no 1: a regra gira 180 para ela ir ao 9. Os rótulos acompanham (o 2, null, vira 8).
+    assert.equal(m.giroBase, 180);
+    assert.deepStrictEqual(m.numeros, Catalogo.mudarGiroBase({ ...desenho, giroBase: 0 }, 180).numeros);
+    assert.deepStrictEqual([m.numeros[9], m.numeros[8], m.numeros[3]], [desenho.numeros[1], null, desenho.numeros[7]]);
+    // O privado recebe o mesmo giroBase.
+    assert.equal(ler(path.join(pasta, 'privado', 'mapas.json'))[0].giroBase, 180);
     assert.ok(!JSON.stringify(m).includes('privado'));
     // Segunda vez: nada muda.
     const antes = fs.readFileSync(path.join(pasta, 'mapas.json'), 'utf8');

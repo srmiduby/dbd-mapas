@@ -25,7 +25,7 @@ const ACERTO_TOQUE = 0.15;   // no treino, tocar a até essa distância (em altu
 const noDisco = location.protocol === 'file:';
 
 let estado = Estado.novo();  // compartilhado com a sala: mapa, marcas e posições
-let giro = 0;                // só nesta tela
+let giro = 0;                // só nesta tela, por cima do giroBase do mapa
 let tipo = 'gen';
 let modo = 'partida';
 let tela = 'escolher';
@@ -187,16 +187,24 @@ function jogavel(m, p) {
   const y = Math.min(k.h - 1, Math.max(0, Math.floor(p.y * k.h)));
   return !k.fora[y * k.w + x];
 }
+// giroBase do mapa, em quartos de volta: o mapa já abre girado assim, para todos da sala, e o numpad
+// (grade, números, calls, treino) vale nessa orientação. As posições continuam guardadas na imagem.
+const base = (m) => Catalogo.giroBase(m && m.giroBase) / 90;
+const numeroDe = (m, p) => Estado.numeroEm(p.x, p.y, base(m));
+// Giro na tela desta pessoa: o giroBase mais o "Girar 90°" dela.
+const giroNaTela = (m) => (base(m) + giro) % 4;
+// Quadrado da grade (na ordem de ORDEM, que é a da imagem) que tem o número n.
+const casaDe = (m, n) => ORDEM.findIndex((k) => numeroDe(m, Estado.centroDe(k)) === n);
 // Onde o numpad marca: "centros" do índice, ou o meio do quadrado. null = o número não existe no mapa.
 function centroDoNumero(m, n) {
   if (m && m.centros && m.centros[n] !== undefined) return m.centros[n];
-  return Estado.centroDe(n);
+  return Estado.centroDe(n, base(m));
 }
 function lugaresNoNumero(m, n, c) {
   const r = [];
   for (const [dx, dy] of ESPALHAR) {
     const p = { x: c.x + dx, y: c.y + dy };
-    if (p.x < 0 || p.x > 1 || p.y < 0 || p.y > 1 || Estado.numeroEm(p.x, p.y) !== n) continue;
+    if (p.x < 0 || p.x > 1 || p.y < 0 || p.y > 1 || numeroDe(m, p) !== n) continue;
     if ((dx || dy) && !jogavel(m, p)) continue;
     r.push(p);
   }
@@ -227,15 +235,15 @@ async function marcar(x, y) { // posição na área, sem giro
   const t = tipo;
   const p = { x: Math.min(1, Math.max(0, x)), y: Math.min(1, Math.max(0, y)) };
   const m = mapaPorId(estado.mapa);
-  if (await enviar({ op: 'marcar', id: novoId(), tipo: t, x: p.x, y: p.y })) falar(`${INFO[t].nome} ${Estado.numeroEm(p.x, p.y)}${perto(m, p)}`);
+  if (await enviar({ op: 'marcar', id: novoId(), tipo: t, x: p.x, y: p.y })) falar(`${INFO[t].nome} ${numeroDe(m, p)}${perto(m, p)}`);
 }
-// O numpad marca pelo número do mapa, não da tela: com a tela girada, 7 continua sendo o 7 da imagem.
+// O numpad marca pelo número do mapa (com o giroBase), não da tela: com a tela girada, 7 continua sendo o 7.
 // Marca no centro do número (índice) e espalha as seguintes em volta, dentro da parte jogável.
 function marcarNumero(n) {
   const m = mapaPorId(estado.mapa);
   const c = centroDoNumero(m, n);
   if (!c) { avisar(NAO_EXISTE); falar(NAO_EXISTE); return; }
-  const usados = estado.marcas.filter((x) => Estado.numeroEm(x.x, x.y) === n && !(tipo === 'killer' && x.tipo === 'killer')).length;
+  const usados = estado.marcas.filter((x) => numeroDe(m, x) === n && !(tipo === 'killer' && x.tipo === 'killer')).length;
   const lugares = lugaresNoNumero(m, n, c);
   const p = lugares[usados % lugares.length];
   marcar(p.x, p.y);
@@ -264,7 +272,7 @@ async function estouAqui(p) {
   const apelido = lerApelido();
   if (!apelido) return;
   const m = mapaPorId(estado.mapa);
-  if (await enviar({ op: 'estou', quem: 'eu', apelido, x: p.x, y: p.y })) falar(`${Estado.numeroEm(p.x, p.y)}${perto(m, p)}`);
+  if (await enviar({ op: 'estou', quem: 'eu', apelido, x: p.x, y: p.y })) falar(`${numeroDe(m, p)}${perto(m, p)}`);
 }
 
 // ---------- Escolher o mapa ----------
@@ -330,16 +338,18 @@ function gradeEscondida(m, img) {
 }
 // Os números ficam onde o índice diz ("numeros"), ou no canto do quadrado. Se "numeros" é null
 // (o rótulo não coube no desenho) mas o número existe em "centros", o rótulo vai para o centro.
-// Sem os dois, o número não aparece.
+// Sem os dois, o número não aparece. Cada quadrado (na imagem) mostra o número dele com o giroBase.
 function posicionarNumeros(m) {
   const nums = m && m.numeros;
-  ORDEM.forEach((n, i) => {
+  ORDEM.forEach((k, i) => {
+    const n = numeroDe(m, Estado.centroDe(k));
     const b = $('grade').children[i].firstChild;
+    b.textContent = n;
     let p = nums ? nums[n] : undefined;
     if (p === null && m.centros && m.centros[n]) p = m.centros[n];
     b.classList.toggle('vazio', p === null);
     b.classList.toggle('no-ponto', !!p);
-    const col = (n - 1) % 3, lin = 2 - Math.floor((n - 1) / 3);
+    const col = (k - 1) % 3, lin = 2 - Math.floor((k - 1) / 3);
     b.style.left = p ? (p.x * 3 - col) * 100 + '%' : '';
     b.style.top = p ? (p.y * 3 - lin) * 100 + '%' : '';
   });
@@ -359,6 +369,11 @@ function desenhar() {
   const titulo = $('nome-mapa');
   titulo.replaceChildren(m ? nomeCompleto(m) : 'Sem mapa');
   if (m && m.reino) titulo.append(el('small', { textContent: m.reino }));
+  // A regra do grupo: a shack na linha de cima (7, 8 ou 9). No treino de main e shack, não: seria a resposta.
+  const regra = Catalogo.ondeShack(m);
+  if (regra && !(emTreino && treino.nivel !== 3)) {
+    titulo.append(el('span', { class: 'regra-shack ' + regra, textContent: regra === 'cima' ? 'Shack em cima' : 'Shack no meio' }));
+  }
   $('sem-imagem').hidden = !m || !!img || emTreino;
   $('trocar').hidden = emTreino;
   $('favorito').hidden = !m || !porId.has(m.id);
@@ -378,9 +393,10 @@ function desenhar() {
   foto.style.left = -a.x / a.largura * 100 + '%';
   foto.style.top = -a.y / a.altura * 100 + '%';
   const q = $('quadro');
-  q.style.setProperty('--giro', giro);
-  q.style.setProperty('--ar', giro % 2 ? 1 / ar : ar);
-  q.classList.toggle('deitado', giro % 2 === 1);
+  const g = giroNaTela(m);
+  q.style.setProperty('--giro', g);
+  q.style.setProperty('--ar', g % 2 ? 1 / ar : ar);
+  q.classList.toggle('deitado', g % 2 === 1);
   q.classList.toggle('sem-foto', !img);
   q.classList.toggle('ajustando', !!ajuste);
 
@@ -444,7 +460,7 @@ function desenhar() {
     return;
   }
   for (const marca of estado.marcas) {
-    const nome = `${INFO[marca.tipo].nome} ${Estado.numeroEm(marca.x, marca.y)}`;
+    const nome = `${INFO[marca.tipo].nome} ${numeroDe(m, marca)}`;
     const b = el('button', { class: 'marca ' + marca.tipo, type: 'button', title: 'Apagar ' + nome, 'aria-label': 'Apagar ' + nome },
       icone(marca.tipo));
     b.onclick = (e) => { e.stopPropagation(); enviar({ op: 'apagar', id: marca.id }); };
@@ -544,7 +560,7 @@ function novaPergunta() {
     if (mascaraPronta(m) || !m.url || m.origem !== 'publico') {
       for (let i = 0; i < 40; i++) {
         const p = { x: c.x + (Math.random() - .5) * .18, y: c.y + (Math.random() - .5) * .18 };
-        if (Estado.numeroEm(p.x, p.y) === n && jogavel(m, p)) { ponto = p; break; }
+        if (numeroDe(m, p) === n && jogavel(m, p)) { ponto = p; break; }
       }
     }
     Object.assign(treino, { mapa: m.id, alvo: n, alvos: [], predio: '', ponto });
@@ -556,7 +572,7 @@ function novaPergunta() {
     do o = sortear(opcoes);
     while (opcoes.length > 1 && o.m.id + o.t === treino.ultimo && ++tentativas < 20);
     const k = o.ks[0];
-    Object.assign(treino, { ultimo: o.m.id + o.t, mapa: o.m.id, predio: o.t, alvos: o.ks, ponto: k, alvo: Estado.numeroEm(k.x, k.y) });
+    Object.assign(treino, { ultimo: o.m.id + o.t, mapa: o.m.id, predio: o.t, alvos: o.ks, ponto: k, alvo: numeroDe(o.m, k) });
     falar(treino.nivel === 1 ? `Toque onde fica a ${o.t}` : `Em que número fica a ${o.t}?`);
   }
   montarNumeros();
@@ -568,7 +584,7 @@ function revelar(acertou, n, texto) {
   treino.total++;
   if (acertou) { treino.certos++; treino.seq++; treino.soma += performance.now() - treino.inicio; } else treino.seq = 0;
   desenhar();
-  $('grade').children[ORDEM.indexOf(n)].className = 'certo';
+  $('grade').children[casaDe(mapaPorId(treino.mapa), n)].className = 'certo';
   falar(texto);
   placar();
   const rodada = treino.total;
@@ -580,7 +596,7 @@ function revelar(acertou, n, texto) {
 function responder(n) {
   if (treino.travado || treino.nivel === 1 || !treino.mapa) return;
   if (treino.nivel === 2) {
-    const certo = treino.alvos.find((k) => Estado.numeroEm(k.x, k.y) === n);
+    const certo = treino.alvos.find((k) => numeroDe(mapaPorId(treino.mapa), k) === n);
     const alvo = certo ? n : treino.alvo;
     revelar(!!certo, alvo, certo ? `Isso, ${alvo}` : `A ${treino.predio} fica no ${alvo}, não ${n}`);
   } else {
@@ -597,7 +613,7 @@ function responderToque(p) {
   for (const k of treino.alvos) if (Catalogo.distancia(k, p, ar) < Catalogo.distancia(melhor, p, ar)) melhor = k;
   treino.toque = p;
   const acertou = Catalogo.distancia(melhor, p, ar) <= ACERTO_TOQUE;
-  const n = Estado.numeroEm(melhor.x, melhor.y);
+  const n = numeroDe(m, melhor);
   revelar(acertou, n, acertou ? `Isso, a ${treino.predio} fica no ${n}` : `A ${treino.predio} fica aqui, no ${n}`);
 }
 function placar() {
@@ -836,7 +852,7 @@ $('quadro').onclick = (e) => {
   const r = $('quadro').getBoundingClientRect();
   const sx = Math.min(1, Math.max(0, (e.clientX - r.left) / r.width));
   const sy = Math.min(1, Math.max(0, (e.clientY - r.top) / r.height));
-  const p = Estado.desgirar(sx, sy, giro); // da tela para a área
+  const p = Estado.desgirar(sx, sy, giroNaTela(mapaAtual())); // da tela para a área (sem giro)
   if (ajuste) { marcarCanto(p); return; }
   // Toque no fundo escuro, fora do mapa: não marca nada.
   if (!jogavel(mapaAtual(), p)) { avisar('Fora do mapa: toque na parte jogável.'); return; }

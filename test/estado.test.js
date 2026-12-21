@@ -101,3 +101,15 @@ test('apelido é texto não confiável: só letras, números e pouca pontuação
   assert.equal(E.validar({ mapa: 'x', marcas: [], posicoes: [{ quem: 'p1', apelido: 'a', x: 0, y: 0 }, { quem: 'p1', apelido: 'b', x: 0, y: 0 }] }), null);
   assert.equal(E.validar({ mapa: 'x', marcas: [], posicoes: 'x' }), null);
 });
+
+test('com giroBase, o numpad vale no mapa girado e centroDe volta para a imagem', () => {
+  // giroBase 180: o canto de baixo à esquerda da imagem é o 9.
+  assert.equal(E.numeroEm(.1, .9, 2), 9);
+  assert.equal(E.numeroEm(.1, .9, 1), 7);
+  assert.equal(E.numeroEm(.5, .5, 3), 5);
+  for (let b = 0; b < 4; b++) for (let n = 1; n <= 9; n++) {
+    const c = E.centroDe(n, b);
+    assert.equal(E.numeroEm(c.x, c.y, b), n);
+  }
+  assert.deepEqual(E.centroDe(7, 0), E.centroDe(7));
+});

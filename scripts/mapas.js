@@ -7,6 +7,8 @@
 // público (sem a imagem), para todos verem a grade com o mesmo formato. Se o público já tem imagem
 // própria (os desenhos), a área do privado vai para "outrasAreas": quem importar aquela imagem
 // recebe a área certa. marcos, numeros, centros, emRevisao e campos desconhecidos ficam como estão.
+// giroBase segue a regra do grupo (a shack na linha de cima, calculada pelos marcos): se a regra mudar
+// o giro, os pontos de "numeros" e "centros" passam para os novos números. O privado recebe o mesmo giroBase.
 // Antes de mudar um mapas.json, guarda o anterior em mapas.json.bak (fora do git).
 // Uso: npm run mapas   (ou: node scripts/mapas.js --pasta <outra pasta maps>, usado nos testes)
 const fs = require('node:fs');
@@ -74,7 +76,7 @@ function tamanhoImagem(arquivo) {
 }
 const vazio = (v) => v === null || v === undefined || v === '' || v === false;
 const novoMapa = (o) => ({ versao: '', autor: '', link: '', arquivo: '', area: null, proporcao: null, numerosNaImagem: false,
-  marcos: null, numeros: null, centros: null, emRevisao: false, outrasAreas: null, shack: null, main: null, semGrade: false, ...o });
+  marcos: null, numeros: null, centros: null, giroBase: 0, emRevisao: false, outrasAreas: null, shack: null, main: null, semGrade: false, ...o });
 function avisoNome(img) {
   console.log(`Ignorado (renomeie usando só letras, números, espaço e . _ - ( ) ' & ,): ${img}`);
 }
@@ -181,6 +183,20 @@ for (const p of listaPrivada) {
   }
   for (const k of ['area', 'proporcao']) {
     if (p[k] && JSON.stringify(p[k]) !== JSON.stringify(m[k])) { m[k] = p[k]; console.log(`${k} de "${m.nome}" copiada para o índice público.`); }
+  }
+}
+
+// ---- giroBase pela regra; o privado fica com o mesmo do público ----
+for (const [i, m] of publico.entries()) {
+  const p = listaPrivada.find((x) => x.id === m.id);
+  // Os marcos que o app mostra: os do privado, se ele tiver, senão os do público (como em juntar).
+  const regra = Catalogo.regraGiroBase(p && p.marcos && p.marcos.length ? p : m);
+  if (m.giroBase !== regra) {
+    publico[i] = Catalogo.mudarGiroBase(m, regra);
+    console.log(`giroBase de "${m.nome}": ${m.giroBase} -> ${regra} (numeros e centros acompanham).`);
+  }
+  if (p && p.giroBase !== regra) {
+    listaPrivada[listaPrivada.indexOf(p)] = Catalogo.mudarGiroBase(p, regra);
   }
 }
 

@@ -9,11 +9,13 @@
   const IMAGEM = /\.(png|jpe?g|webp)$/i;
   const SEM_REINO = 'Sem reino';
   const CAMPOS = ['id', 'nome', 'reino', 'versao', 'autor', 'link', 'arquivo', 'area', 'proporcao', 'numerosNaImagem',
-    'marcos', 'numeros', 'centros', 'emRevisao', 'outrasAreas', 'shack', 'main', 'semGrade'];
+    'marcos', 'numeros', 'centros', 'giroBase', 'emRevisao', 'outrasAreas', 'shack', 'main', 'semGrade'];
   // Campos que só existem em memória (juntar) e nunca vêm de um índice.
   const RESERVADOS = new Set(['url', 'origem', 'oculto', 'outras', '__proto__', 'constructor', 'prototype']);
   // Campos que dependem da imagem: quando o público tem imagem própria, o privado não muda estes.
-  const DA_IMAGEM = ['arquivo', 'area', 'proporcao', 'autor', 'link', 'numerosNaImagem', 'semGrade'];
+  // giroBase também: os números de "numeros" e "centros" do público dependem dele.
+  const DA_IMAGEM = ['arquivo', 'area', 'proporcao', 'autor', 'link', 'numerosNaImagem', 'semGrade', 'giroBase'];
+  const GIROS = [0, 90, 180, 270];
   const TIPOS_MARCO = ['main', 'shack', 'ponto'];
   const MAX_MARCOS = 40;
   // Um marco a mais que isso do ponto (em alturas da área) não entra na call.
@@ -114,6 +116,63 @@
     if (k.tipo === 'main' || k.tipo === 'shack') return 'da';
     return /a$/.test(normalizar(k.nome)) ? 'da' : 'do';
   }
+  // ---------- giroBase: a shack sempre na linha de cima ----------
+  // O mapa aparece girado pelo giroBase (0, 90, 180 ou 270 graus, no sentido do relógio), para todos.
+  // O numpad vale nessa orientação. As posições continuam na imagem, sem giro.
+  const giroBase = (v) => (GIROS.includes(v) ? v : 0);
+  const quartos = (m) => giroBase(m && m.giroBase) / 90;
+  function girarPonto(x, y, q) {
+    for (let i = 0; i < q; i++) [x, y] = [1 - y, x];
+    return { x, y };
+  }
+  // Número do lugar p (na imagem) com o mapa girado q quartos de volta. Igual a Estado.numeroEm.
+  function numeroGirado(p, q) {
+    const g = girarPonto(p.x, p.y, q);
+    const col = Math.min(2, Math.max(0, Math.floor(g.x * 3)));
+    const lin = Math.min(2, Math.max(0, Math.floor(g.y * 3)));
+    return (2 - lin) * 3 + col + 1;
+  }
+  const naLinhaDeCima = (n) => n >= 7;
+  // A regra do grupo: o giro que põe todas as shacks em 7, 8 ou 9; havendo mais de um, o que deixa a
+  // shack mais perto do topo (a mais baixa delas, quando há várias). Shack no 5 (o 5 não muda com o
+  // giro): 0. Sem shack, o mesmo com a main. Sem os dois: 0.
+  function regraGiroBase(m) {
+    const ks = marcosDe(m);
+    let alvo = ks.filter((k) => k.tipo === 'shack');
+    if (!alvo.length) alvo = ks.filter((k) => k.tipo === 'main');
+    if (!alvo.length || alvo.some((k) => numeroGirado(k, 0) === 5)) return 0;
+    let melhor = 0, altura = Infinity;
+    for (let q = 0; q < 4; q++) {
+      if (!alvo.every((k) => naLinhaDeCima(numeroGirado(k, q)))) continue;
+      const h = Math.max(...alvo.map((k) => girarPonto(k.x, k.y, q).y));
+      if (h < altura - 1e-9) { melhor = q; altura = h; }
+    }
+    return melhor * 90;
+  }
+  // "cima": todas as shacks em 7, 8 ou 9 com o giroBase do mapa. "meio": a shack está no 5. '' nos outros.
+  function ondeShack(m) {
+    const ss = marcosDe(m).filter((k) => k.tipo === 'shack');
+    if (!ss.length) return '';
+    if (ss.some((k) => numeroGirado(k, 0) === 5)) return 'meio';
+    return ss.every((k) => naLinhaDeCima(numeroGirado(k, quartos(m)))) ? 'cima' : '';
+  }
+  // Troca o giroBase de um mapa: os pontos de "numeros" e "centros" são os mesmos, só passam para o
+  // número que o quadrado deles tem no novo giro (null continua null). Nenhuma posição nova.
+  function mudarGiroBase(m, novo) {
+    const de = quartos(m), para = giroBase(novo) / 90;
+    const trocar = (v) => {
+      if (!v) return v;
+      const r = {};
+      for (const [n, p] of Object.entries(v)) {
+        const c = { x: (((n - 1) % 3) + 0.5) / 3, y: (2 - Math.floor((n - 1) / 3) + 0.5) / 3 };
+        const naImagem = girarPonto(c.x, c.y, (4 - de) % 4); // meio do quadrado n, na imagem
+        r[numeroGirado(naImagem, para)] = p;
+      }
+      return Object.fromEntries(Object.keys(r).sort().map((k) => [k, r[k]]));
+    };
+    return { ...m, giroBase: giroBase(novo), numeros: trocar(m.numeros), centros: trocar(m.centros) };
+  }
+
   // Largura / altura da imagem original.
   const proporcao = (v) => (typeof v === 'number' && Number.isFinite(v) && v >= .1 && v <= 10 ? Math.round(v * 1e4) / 1e4 : null);
   // Mesma proporção, com folga de 2% (imagens reexportadas mudam um pixel ou outro).
@@ -150,7 +209,8 @@
         id, nome, reino: texto(m.reino, 60) || SEM_REINO, versao,
         autor: texto(m.autor, 200), link: link(m.link), arquivo,
         area: area(m.area), proporcao: proporcao(m.proporcao), numerosNaImagem: m.numerosNaImagem === true,
-        marcos: marcos(m.marcos), numeros: numeros(m.numeros), centros: numeros(m.centros), emRevisao: m.emRevisao === true,
+        marcos: marcos(m.marcos), numeros: numeros(m.numeros), centros: numeros(m.centros), giroBase: giroBase(m.giroBase),
+        emRevisao: m.emRevisao === true,
         outrasAreas: outrasAreas(m.outrasAreas),
         shack: ponto(m.shack), main: ponto(m.main), semGrade: m.semGrade === true,
       };
@@ -291,6 +351,7 @@
   return {
     SEM_REINO, CAMPOS, AREA_TODA, PERTO, normalizar, slug, texto, link, ponto, area, areaDe, proporcao, mesmaProporcao,
     marcos, numeros, outrasAreas, marcosDe, maisPerto, distancia, artigo, imagem,
+    giroBase, regraGiroBase, ondeShack, mudarGiroBase, numeroGirado,
     caminhoValido, ehPrivado, idValido,
     lerIndice, juntar, ordenar, urlDe, reconhecer, formatarIndice, formatarEspelho, carregarTudo,
   };

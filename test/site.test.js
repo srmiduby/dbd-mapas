@@ -174,7 +174,7 @@ test('desenhos: cada .webp está ligado ao seu mapa, com área, marcos, números
     assert.equal(m.id + '.webp', f, 'mesmo id do nome do arquivo');
     assert.ok(m.area && m.proporcao && m.numeros && m.marcos && m.marcos.length, `dados do desenho ${m.id}`);
     assert.equal(Object.keys(m.centros || {}).length, 9, `centros de ${m.id}`);
-    for (const [n, c] of Object.entries(m.centros)) if (c) assert.equal(E.numeroEm(c.x, c.y), Number(n), `centro ${n} de ${m.id} fica no próprio número`);
+    for (const [n, c] of Object.entries(m.centros)) if (c) assert.equal(E.numeroEm(c.x, c.y, m.giroBase / 90), Number(n), `centro ${n} de ${m.id} fica no próprio número (com o giroBase)`);
     assert.equal(typeof m.emRevisao, 'boolean');
     assert.equal(m.numerosNaImagem, false);
     assert.equal(m.autor, 'Desenho próprio. Posições baseadas nos mapas de Hens333, Lethia e diesermerlin');
@@ -189,4 +189,37 @@ test('dados.json e centros.json dos desenhos ficam fora do git e do site; só os
   const wf = fs.readFileSync(path.join(__dirname, '..', '.github', 'workflows', 'pages.yml'), 'utf8');
   assert.match(wf, /rm -rf public\/maps\/privado public\/maps\/desenhos\/dados\.json public\/maps\/desenhos\/centros\.json/);
   assert.ok(wf.indexOf('centros.json') < wf.indexOf('upload-pages-artifact'));
+});
+
+test('regra do grupo: o giroBase de cada mapa põe a shack em 7, 8 ou 9', () => {
+  const l = C.lerIndice(JSON.parse(fs.readFileSync(path.join(MAPAS, 'mapas.json'), 'utf8')));
+  const cima = [], meio = [], semShack = [];
+  for (const m of l) {
+    assert.equal(m.giroBase, C.regraGiroBase(m), `giroBase de ${m.id} segue a regra (rode npm run mapas)`);
+    const ks = C.marcosDe(m);
+    if (!ks.length) { assert.equal(m.giroBase, 0, `${m.id} sem marcos`); continue; }
+    const shacks = ks.filter((k) => k.tipo === 'shack');
+    if (!shacks.length) {
+      semShack.push(m.id);
+      for (const k of ks.filter((x) => x.tipo === 'main')) assert.ok(E.numeroEm(k.x, k.y, m.giroBase / 90) >= 7, `main de ${m.id} em cima`);
+    } else if (C.ondeShack(m) === 'meio') {
+      meio.push(m.id);
+      assert.equal(m.giroBase, 0);
+    } else {
+      cima.push(m.id);
+      for (const k of shacks) assert.ok(E.numeroEm(k.x, k.y, m.giroBase / 90) >= 7, `shack de ${m.id} em 7, 8 ou 9`);
+    }
+  }
+  assert.equal(cima.length, 32);
+  assert.deepEqual(meio.sort(), ['dead-dawg-saloon', 'dead-sands', 'groaning-storehouse', 'rotten-fields', 'wreckers-yard']);
+  assert.deepEqual(semShack.sort(), ['lampkin-lane', 'nostromo-wreckage']);
+});
+
+test('o índice privado tem o mesmo giroBase do público', { skip: !fs.existsSync(PRIVADO) && 'sem índice privado aqui' }, () => {
+  const pub = Object.fromEntries(C.lerIndice(JSON.parse(fs.readFileSync(path.join(MAPAS, 'mapas.json'), 'utf8'))).map((m) => [m.id, m]));
+  const bruto = JSON.parse(fs.readFileSync(PRIVADO, 'utf8')).mapas;
+  for (const p of bruto) {
+    assert.ok('giroBase' in p, `giroBase gravado em ${p.id}`);
+    assert.equal(p.giroBase, pub[p.id].giroBase, `giroBase de ${p.id}`);
+  }
 });

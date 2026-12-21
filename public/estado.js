@@ -23,22 +23,27 @@
     return Array.from(t).slice(0, MAX_APELIDO).join('').trim();
   }
 
-  // x e y vão de 0 a 1, com a origem em cima à esquerda DA IMAGEM.
-  // girar/desgirar convertem entre a imagem e a tela girada de uma pessoa.
+  // x e y vão de 0 a 1, com a origem em cima à esquerda DA IMAGEM (da área jogável). Marcas, posições,
+  // marcos, numeros e centros ficam sempre assim, sem giro. girar/desgirar convertem entre a imagem e a
+  // imagem girada (giro em quartos de volta, no sentido do relógio).
   function girar(x, y, giro) {
     for (let i = 0; i < giro; i++) [x, y] = [1 - y, x];
     return { x, y };
   }
   const desgirar = (x, y, giro) => girar(x, y, (4 - giro) % 4);
 
-  // Numpad sobre a imagem: 7 8 9 em cima, 1 2 3 embaixo. Girar a tela não muda o número de um lugar.
-  function numeroEm(x, y) {
+  // Numpad: 7 8 9 em cima, 1 2 3 embaixo. "base" é o giroBase do mapa em quartos de volta: o numpad vale
+  // na orientação do mapa (a imagem girada pelo giroBase). Girar a tela não muda o número de um lugar.
+  function numeroEm(x, y, base = 0) {
+    if (base) ({ x, y } = girar(x, y, base));
     const col = Math.min(2, Math.max(0, Math.floor(x * 3)));
     const lin = Math.min(2, Math.max(0, Math.floor(y * 3)));
     return (2 - lin) * 3 + col + 1;
   }
-  function centroDe(n) {
-    return { x: (((n - 1) % 3) + 0.5) / 3, y: (2 - Math.floor((n - 1) / 3) + 0.5) / 3 };
+  // Meio do quadrado do número n, na imagem.
+  function centroDe(n, base = 0) {
+    const c = { x: (((n - 1) % 3) + 0.5) / 3, y: (2 - Math.floor((n - 1) / 3) + 0.5) / 3 };
+    return base ? desgirar(c.x, c.y, base) : c;
   }
 
   const ok01 = (v) => typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= 1;

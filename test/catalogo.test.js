@@ -13,8 +13,8 @@ test('lerIndice completa campos, gera id e descarta itens ruins', () => {
   ] });
   assert.equal(l.length, 2);
   assert.deepEqual(l[0], { id: 'coal-tower', nome: 'Coal Tower', reino: 'The MacMillan Estate', versao: '', autor: '', link: '',
-    arquivo: '', area: null, proporcao: null, numerosNaImagem: false, marcos: null, numeros: null, centros: null, emRevisao: false, outrasAreas: null,
-    shack: null, main: null, semGrade: false });
+    arquivo: '', area: null, proporcao: null, numerosNaImagem: false, marcos: null, numeros: null, centros: null, giroBase: 0, emRevisao: false,
+    outrasAreas: null, shack: null, main: null, semGrade: false });
   assert.equal(l[1].id, 'badham-preschool-ii');
   assert.deepEqual(l[1].shack, { x: .1, y: .2 });
   assert.equal(l[1].semGrade, true);
@@ -217,4 +217,74 @@ test('centros e emRevisao são validados e mantidos ao regravar', () => {
   assert.deepStrictEqual(JSON.parse(JSON.stringify(relido[0].centros)), centros);
   assert.equal(relido[0].emRevisao, true);
   assert.deepEqual([relido[1].centros, relido[1].emRevisao], [null, false]);
+});
+
+// ---------- giroBase: a shack sempre na linha de cima ----------
+const comShack = (...ps) => ({ giroBase: 0, marcos: ps.map(([tipo, x, y, incerto]) => ({ tipo, nome: tipo.toUpperCase(), x, y, incerto: !!incerto })) });
+const linha = (m, k) => C.numeroGirado(k, m.giroBase / 90);
+
+test('giroBase: lê só 0, 90, 180 e 270', () => {
+  const l = C.lerIndice({ mapas: [90, 180, 270, 45, '90', -90, 360, null].map((g, i) => ({ nome: 'M' + i, giroBase: g })) });
+  assert.deepEqual(l.map((m) => m.giroBase), [90, 180, 270, 0, 0, 0, 0, 0]);
+});
+
+test('regra do giroBase: a shack cai em 7, 8 ou 9, o mais perto do topo possível', () => {
+  // Shack no meio de uma borda: só um giro põe ela em cima.
+  assert.equal(C.regraGiroBase(comShack(['shack', .5, .9])), 180);   // no 2 -> 8
+  assert.equal(C.regraGiroBase(comShack(['shack', .1, .5])), 90);    // no 4 -> 8
+  assert.equal(C.regraGiroBase(comShack(['shack', .9, .5])), 270);   // no 6 -> 8
+  assert.equal(C.regraGiroBase(comShack(['shack', .5, .1])), 0);     // já no 8
+  // No canto, dois giros servem: vale o que deixa a shack mais perto do topo.
+  assert.equal(C.regraGiroBase(comShack(['shack', .1, .7])), 90);    // a 0,1 da borda esquerda e 0,3 da de baixo
+  assert.equal(C.regraGiroBase(comShack(['shack', .3, .95])), 180);  // mais perto da borda de baixo
+  // Em todos, a shack fica na linha de cima com o giro escolhido.
+  for (let x = .05; x < 1; x += .1) for (let y = .05; y < 1; y += .1) {
+    const m = comShack(['shack', x, y]);
+    m.giroBase = C.regraGiroBase(m);
+    if (C.numeroGirado({ x, y }, 0) === 5) assert.equal(m.giroBase, 0);
+    else assert.ok(linha(m, { x, y }) >= 7, `shack em ${x},${y}`);
+  }
+});
+
+test('regra do giroBase: shack no 5 fica em 0; sem shack vale a main; várias shacks, todas em cima', () => {
+  assert.equal(C.regraGiroBase(comShack(['shack', .5, .5], ['main', .5, .9])), 0);
+  assert.equal(C.regraGiroBase(comShack(['main', .5, .9], ['ponto', .1, .1])), 180);
+  assert.equal(C.regraGiroBase(comShack(['ponto', .5, .9])), 0);
+  assert.equal(C.regraGiroBase({ marcos: null }), 0);
+  // Duas shacks (incertas contam): no 3 e no 9 só ficam as duas em cima girando 270.
+  assert.equal(C.regraGiroBase(comShack(['shack', .9, .9, true], ['shack', .9, .1, true], ['main', .5, .5])), 270);
+  // Índice antigo, com "shack" e "main" soltos.
+  assert.equal(C.regraGiroBase({ shack: { x: .5, y: .9 }, main: null }), 180);
+});
+
+test('ondeShack: "cima", "meio" ou nada', () => {
+  assert.equal(C.ondeShack({ ...comShack(['shack', .5, .9]), giroBase: 180 }), 'cima');
+  assert.equal(C.ondeShack({ ...comShack(['shack', .5, .9]), giroBase: 0 }), '');
+  assert.equal(C.ondeShack(comShack(['shack', .5, .5])), 'meio');
+  assert.equal(C.ondeShack(comShack(['main', .5, .1])), '');
+  assert.equal(C.ondeShack(null), '');
+});
+
+test('mudarGiroBase: os mesmos pontos passam para o número novo, null continua null', () => {
+  const centros = { 1: { x: .1, y: .9 }, 2: null, 3: { x: .9, y: .9 }, 4: { x: .1, y: .5 }, 5: { x: .5, y: .5 },
+    6: { x: .9, y: .5 }, 7: { x: .1, y: .1 }, 8: { x: .5, y: .1 }, 9: { x: .9, y: .1 } };
+  const m = { giroBase: 0, centros, numeros: { ...centros, 7: null } };
+  const g = C.mudarGiroBase(m, 180);
+  assert.equal(g.giroBase, 180);
+  assert.deepEqual(g.centros[9], centros[1]);
+  assert.equal(g.centros[8], null);          // o 2 virou 8
+  assert.equal(g.numeros[3], null);          // o 7 virou 3
+  for (const [n, p] of Object.entries(g.centros)) if (p) assert.equal(C.numeroGirado(p, 2), Number(n));
+  const pontos = (o) => Object.values(o).map((p) => JSON.stringify(p)).sort();
+  assert.deepEqual(pontos(g.centros), pontos(centros));
+  // De 180 para 90 e de volta para 0: chega no mesmo.
+  assert.deepEqual(C.mudarGiroBase(C.mudarGiroBase(g, 90), 0).centros, centros);
+  assert.deepEqual(C.mudarGiroBase(g, 90).centros[7], centros[1]); // com 90, o canto de baixo à esquerda é o 7
+  assert.equal(C.mudarGiroBase({ giroBase: 0, centros: null, numeros: null }, 90).centros, null);
+});
+
+test('juntar: com desenho, o giroBase é o do público', () => {
+  const [m] = C.juntar([{ id: 'a', nome: 'A', reino: 'R', arquivo: 'desenhos/a.webp', giroBase: 180 }],
+    [{ id: 'a', nome: 'A', reino: 'R', arquivo: 'privado/a.png', giroBase: 0 }]);
+  assert.equal(m.giroBase, 180);
 });
